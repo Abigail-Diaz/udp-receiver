@@ -3,18 +3,13 @@
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
-#include <chrono>
-#include <thread>
-#include <atomic>
 #include <cstdint>
 #include <csignal>
 #include <cstdio>
 #include <iostream>
 #include <cerrno>
-#include <charconv>
 #include <string>
 #include <cstdlib>
-#include <string_view>
 
 namespace
 {
@@ -29,39 +24,49 @@ namespace
 int get_parsed_port(int argc, char *argv[])
 {
     int port = 9000; // Default port if --port isn't passed
+    int default_argument_number = 1;
+    int custom_argument_number = 3; // receiver is run with custom port
 
-    for (int i = 1; i < argc; ++i)
+    if (argc != custom_argument_number && argc != default_argument_number)
     {
-        std::string arg = argv[i];
+        std::cerr << "--Invalid input--\n"
+                  << "Usage: receiver [./receive --port <1-65535>]";
+        return -1;
+    }
 
-        if (arg == "--port")
+    if (argc == custom_argument_number)
+    {
+        std::string second_arg = argv[1];
+
+        // 1. Handle custom port
+        if (second_arg == "--port")
         {
-            // 1. Check if the port value argument is missing
-            if (i + 1 >= argc)
-            {
-                std::cerr << "Error: --port requires a value (1-65535).\n"
-                          << "Give a port, for example: --port 6000"
-                          << "\n Or omit --port to use the default(9000).\n";
-                return -1;
-            }
-
-            const char *val = argv[++i];
+            // assign port number
+            const char *val = argv[2];
             char *end = nullptr;
             errno = 0;
 
-            // 2. Parse strictly as a base-10 integer (no trailing garbage allowed)
+            // parse strictly as a base-10 integer (no trailing garbage allowed)
             long parsed = std::strtol(val, &end, 10);
 
-            // 3. Validate conversion success, full string match, and valid port range
+            // validate conversion success, full string match, and valid port range
             if (val[0] == '\0' || *end != '\0' || errno == ERANGE || parsed < 1 || parsed > 65535)
             {
-                std::cerr << "Error: Invalid port " << val << ". Must be an integer between 1-65535.\n"
-                          << "Omit --port to use the default (9000).\n";
+                std::cerr << "Error: Invalid port " << val << ". Must be an integer between 1-65535.\n";
                 return -1;
             }
-            port = static_cast<int>(parsed);
+            else
+            {
+                port = static_cast<int>(parsed);
+            }
+        }
+        else
+        {
+            std::cerr << "Error: unknown option '" << second_arg << "'";
+            return -1;
         }
     }
+
     return port;
 }
 
@@ -77,7 +82,6 @@ int main(int argc, char *argv[])
         return 2; // Exit main with code 2 on bad value
     }
     std::cerr << "Starting server on port " << port << "...\n";
-
 
     const int fd = ::socket(AF_INET, SOCK_DGRAM, 0);
     if (fd < 0)
