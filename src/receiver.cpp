@@ -2,14 +2,16 @@
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <sys/time.h>
+#include <signal.h>
 #include <unistd.h>
 #include <cstdint>
-#include <csignal>
 #include <cstdio>
 #include <iostream>
 #include <cerrno>
 #include <string>
-#include <cstdlib>
+#include <cstring>
+#include <system_error>
+#include <charconv>
 
 namespace
 {
@@ -30,7 +32,7 @@ int get_parsed_port(int argc, char *argv[])
     if (argc != custom_argument_number && argc != default_argument_number)
     {
         std::cerr << "--Invalid input--\n"
-                  << "Usage: receiver [./receive --port <1-65535>]";
+                  << "Usage: receiver [--port <1-65535>] (default port: 9000)\n";
         return -1;
     }
 
@@ -43,26 +45,25 @@ int get_parsed_port(int argc, char *argv[])
         {
             // assign port number
             const char *val = argv[2];
-            char *end = nullptr;
-            errno = 0;
+            const char *last = val + std::strlen(val);
 
-            // parse strictly as a base-10 integer (no trailing garbage allowed)
-            long parsed = std::strtol(val, &end, 10);
+            int parsed = 0;
+            const std::from_chars_result r = std::from_chars(val, last, parsed, 10);
 
-            // validate conversion success, full string match, and valid port range
-            if (val[0] == '\0' || *end != '\0' || errno == ERANGE || parsed < 1 || parsed > 65535)
+            if (r.ec != std::errc{} || r.ptr != last || parsed < 1 || parsed > 65535)
             {
                 std::cerr << "Error: Invalid port " << val << ". Must be an integer between 1-65535.\n";
                 return -1;
             }
             else
             {
-                port = static_cast<int>(parsed);
+                port = parsed;
             }
         }
         else
         {
-            std::cerr << "Error: unknown option '" << second_arg << "'";
+            std::cerr << "Error: unknown option '" << second_arg << "'\n"
+                      << "Usage: receiver [--port <1-65535>] (default port: 9000)\n";
             return -1;
         }
     }
@@ -70,16 +71,42 @@ int get_parsed_port(int argc, char *argv[])
     return port;
 }
 
+bool install_signal_handlers()
+{
+    struct sigaction sa{};
+    sa.sa_handler = handle_stop_signal;
+    sigemptyset(&sa.sa_mask);
+
+    sa.sa_flags = 0;
+
+    if (::sigaction(SIGINT, &sa, nullptr) < 0)
+    {
+        std::perror("sigaction(SIGINT)");
+        return false;
+    }
+
+    if (::sigaction(SIGTERM, &sa, nullptr) < 0)
+    {
+        std::perror("sigaction(SIGTERM)");
+        return false;
+    }
+
+    return true;
+}
+
 int main(int argc, char *argv[])
 {
-    std::signal(SIGINT, handle_stop_signal);
-    std::signal(SIGTERM, handle_stop_signal);
 
     // Obtain port number
     int port = get_parsed_port(argc, argv);
     if (port == -1)
     {
         return 2; // Exit main with code 2 on bad value
+    }
+
+    if (!install_signal_handlers())
+    {
+        return 1;
     }
 
     const int fd = ::socket(AF_INET, SOCK_DGRAM, 0);
@@ -102,7 +129,7 @@ int main(int argc, char *argv[])
 
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
-    addr.sin_port = htons(port);
+    addr.sin_port = htons(static_cast<uint16_t>(port));
     addr.sin_addr.s_addr = htonl(INADDR_ANY);
 
     if (::bind(fd, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) < 0)
@@ -112,13 +139,13 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    std::cerr << "Starting server on port " << port << "...\n";
+    std::cerr << "Listening on port " << port << "...\n";
 
     uint8_t buf[2048];
     sockaddr_in peer{};
     socklen_t peer_len = sizeof(peer);
 
-    long int count = 0;
+    uint64_t count = 0;
 
     // Continue to receive packets
     while (receiving)
