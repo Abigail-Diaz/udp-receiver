@@ -35,15 +35,20 @@ datagram arrives at the socket
 
 ## 4. Invocation
 
+Two ways to start the receiver:
+
+> Defaults to port 9000
 ```
-./receiver --port <port>
+./receiver
+```
+> Custom port (must be an integer between 1–65535)
+```
+./receiver --port <port_number>
 ```
 
 | Flag | Required | Description |
 |---|---|---|
-| `--port` | yes | UDP port to bind, 1–65535. The receiver binds IPv4 `0.0.0.0:<port>`. |
-
-An invalid or missing flag prints a usage message to stderr and exits with code 2.
+| `--port` | no | UDP port to bind, 1–65535. Default:9000 |
 
 ## 5. Streams
 
@@ -89,10 +94,11 @@ On `SIGINT` or `SIGTERM` the receiver stops reading from the socket, prints the 
 |---|---|
 | 0 | Clean shutdown after `SIGINT` or `SIGTERM`. Stats were printed. |
 | 1 | Runtime failure, for example the port could not be bound. No stats guaranteed. |
-| 2 | Invalid command-line arguments. |
+| 2 | Invalid command-line arguments: an unrecognized flag, or --port given without a valid value (no value, non-numeric, or outside 1-65535). |
 
 ## 9. Change log
 
 | Date | Change |
 |---|---|
-| YYYY-MM-DD | Initial draft: `received` only |
+| 2026-12-08 | Initial draft: `received` only |
+| 2026-12-10 | --port now defaults to 9000. |
