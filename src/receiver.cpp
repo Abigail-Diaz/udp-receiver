@@ -24,8 +24,8 @@ namespace
 int get_parsed_port(int argc, char *argv[])
 {
     int port = 9000; // Default port if --port isn't passed
-    int default_argument_number = 1;
-    int custom_argument_number = 3; // receiver is run with custom port
+    const int default_argument_number = 1;
+    const int custom_argument_number = 3; // receiver is run with custom port
 
     if (argc != custom_argument_number && argc != default_argument_number)
     {
@@ -81,7 +81,6 @@ int main(int argc, char *argv[])
     {
         return 2; // Exit main with code 2 on bad value
     }
-    std::cerr << "Starting server on port " << port << "...\n";
 
     const int fd = ::socket(AF_INET, SOCK_DGRAM, 0);
     if (fd < 0)
@@ -112,6 +111,8 @@ int main(int argc, char *argv[])
         ::close(fd);
         return 1;
     }
+
+    std::cerr << "Starting server on port " << port << "...\n";
 
     uint8_t buf[2048];
     sockaddr_in peer{};
