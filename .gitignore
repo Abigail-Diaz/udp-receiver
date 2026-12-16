@@ -1,4 +1,12 @@
-build/, 
-*.o, __pycache__/, 
-.pytest_cache/, 
+build/
+.vscode/
+__pycache__/
+.pytest_cache/
 .venv/
+*.dSYM/
+a.out
+out.txt
+err.txt
+out.json
+receiver
+receiver_san
