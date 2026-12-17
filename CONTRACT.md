@@ -1,6 +1,6 @@
 # Contract
 
-**Status:**
+**Status: Current**
 
 This document defines the interface between the receiver (C++) and the test harness (Python). Both sides are written against it. If the code and this document disagree, one of them has a bug.
 
