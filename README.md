@@ -4,7 +4,7 @@ A direct C++20 UDP receiver with no application-level buffer, paired with a Pyth
 
 ## Measured Baseline (macOS, Apple M1)
 
-Single-run observations from v0:
+Single-run observations:
 
 | Run | Sender Rate / Setting | Receiver Hot Path | Result |
 |---|---|---|---|
@@ -46,8 +46,3 @@ RECEIVER_BIN=./receiver_san python3 -m pytest -v
 ```
 4. Stop the receiver
 - Use CTRL + C
-
-## Future work (v1)
-
-- C++ sender (src/sender.cpp):
---delay-us / --rcvbuf flags to measure the true drop onset across send rates.
